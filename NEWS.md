@@ -1,5 +1,7 @@
 # frictionless (development version)
 
+* `read_resource()` now aligns schema fields to the header of the first CSV file, warning about missing, extra or reordered columns. Only `fieldsMatch = "exact"` is supported for now (#216, #394).
+
 # frictionless 2.0.1
 
 * Fix CRAN note on moved FAIR principles URL.

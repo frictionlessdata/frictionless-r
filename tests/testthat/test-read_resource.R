@@ -541,10 +541,14 @@ test_that("read_resource() handles decimalChar/groupChar properties", {
   expect_identical(df$num_undefined_group_invalid, NA_real_) # 3.000.000,30
 
   # Integers with groupChar (",")
-  expect_warning(
+  suppressWarnings(expect_warning(
     read_resource(p, "mark_int_group"),
     class = "frictionless_warning_fields_groupchar_defined"
-  )
+  ))
+  suppressWarnings(expect_warning(
+    read_resource(p, "mark_int_group"),
+    class = "frictionless_warning_fields_missing"
+  ))
   df <- suppressWarnings(read_resource(p, "mark_int_group"))
   expect_identical(df$int, expected_int_value) # 3,000,000
   expect_identical(df$int_undefined, expected_int_value) # 3000000
