@@ -8,9 +8,9 @@ read_from_path <- function(package, resource_name, col_select) {
   # Get resource, includes check_package()
   resource <- resource(package, resource_name)
 
-  # Get paths, schema and fields
+  # Get paths, schema and fields, with schema aligned to the CSV header
   paths <- resource$path
-  schema <- schema(package, resource_name)
+  schema <- align_schema(package, resource_name)
   fields <- schema$fields
   field_names <- purrr::map_chr(fields, ~ purrr::pluck(.x, "name"))
 
