@@ -1,5 +1,7 @@
 # frictionless (development version)
 
+* `read_resource()` now supports multi-file resources that include empty (0-byte or header-only) files (#375).
+
 # frictionless 2.0.1
 
 * Fix CRAN note on moved FAIR principles URL.
