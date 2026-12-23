@@ -290,6 +290,87 @@ test_that("read_resource() can read local files", {
   expect_identical(read_resource(p_local, "deployments"), expected_df)
 })
 
+test_that("read_resource() can read multiple files including empty files", {
+  dir <- withr::local_tempdir()
+  writeLines(c("id,value", "A,7"), file.path(dir, "populated_1.csv"))
+  writeLines(c("id,value", "B,8"), file.path(dir, "populated_2.csv"))
+  writeLines("id,value", file.path(dir, "header_only.csv"))
+  file.create(file.path(dir, "zero_byte.csv"))
+  writeLines(c("id,value", "C"), file.path(dir, "short_row.csv"))
+
+  p <- create_package()
+  attr(p, "directory") <- dir
+  p$resources <- list(list(
+    name = "data",
+    type = "table",
+    path = "populated_1.csv",
+    schema = list(fields = list(
+      list(name = "id", type = "string"),
+      list(name = "value", type = "integer")
+    ))
+  ))
+
+  expected_one <- read_resource(p, "data")
+  p$resources[[1]]$path <- c("populated_1.csv", "populated_2.csv")
+  expected_two <- read_resource(p, "data")
+
+  # Empty file alone returns typed 0-row tibble
+  empty_cases <- list(
+    "header_only.csv",
+    "zero_byte.csv",
+    c("header_only.csv", "zero_byte.csv")
+  )
+  for (empty_path in empty_cases) {
+    p$resources[[1]]$path <- empty_path
+    df_empty <- read_resource(p, "data")
+    expect_s3_class(df_empty, "tbl_df")
+    expect_identical(nrow(df_empty), 0L)
+    expect_named(df_empty, c("id", "value"))
+    expect_type(df_empty$id, "character")
+    expect_type(df_empty$value, "double")
+  }
+
+  # Mixing populated and empty files in any order
+  for (mixed_paths in list(
+    c("populated_1.csv", "header_only.csv"),
+    c("header_only.csv", "populated_1.csv"),
+    c("populated_1.csv", "zero_byte.csv"),
+    c("zero_byte.csv", "populated_1.csv")
+  )) {
+    p$resources[[1]]$path <- mixed_paths
+    expect_identical(read_resource(p, "data"), expected_one)
+  }
+
+  p$resources[[1]]$path <- c(
+    "header_only.csv", "populated_1.csv", "zero_byte.csv", "populated_2.csv"
+  )
+  expect_identical(read_resource(p, "data"), expected_two)
+
+  # Column selection still works with mixed populated and empty files
+  p$resources[[1]]$path <- c("header_only.csv", "populated_1.csv")
+  expect_identical(
+    read_resource(p, "data", col_select = c("value", "id")),
+    dplyr::select(expected_one, "value", "id"),
+    ignore_attr = "spec"
+  )
+
+  # Genuinely short row still fails column count validation
+  p$resources[[1]]$path <- c("populated_1.csv", "short_row.csv")
+  expect_error(
+    read_resource(p, "data"),
+    regexp = "Files must all have 2 columns",
+    fixed = TRUE
+  )
+  p$resources[[1]]$path <- c(
+    "header_only.csv", "populated_1.csv", "short_row.csv"
+  )
+  expect_error(
+    read_resource(p, "data"),
+    regexp = "Files must all have 2 columns",
+    fixed = TRUE
+  )
+})
+
 test_that("read_resource() can read remote files", {
   skip_if_offline()
   p <- example_package()

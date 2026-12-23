@@ -62,25 +62,72 @@ read_from_path <- function(package, resource_name, col_select) {
   }
   missing_values <- unlist(missing_values)
 
-  # Read data (one or more paths) with read_delim (returns tibble)
-  readr::read_delim(
-    file = paths,
-    delim = dialect$delimiter %||% ",",
-    quote = dialect$quoteChar %||% "\"",
-    escape_backslash = escape_backslash,
-    escape_double = escape_double,
-    col_names = field_names,
-    col_types = col_types,
-    # Use rlang {{}} to avoid "col_select" to be interpreted as the name of
-    # a column, see https://rlang.r-lib.org/reference/topic-data-mask.html
-    # col_select needs to be assigned/used above to avoid lazy eval error
-    col_select = {{ col_select }},
-    locale = locale,
-    na = missing_values %||% "",
-    comment = dialect$commentChar %||% "",
-    trim_ws = dialect$skipInitialSpace %||% FALSE,
-    # Skip header row when present
-    skip = skip,
-    skip_empty_rows = TRUE
+  delim <- dialect$delimiter %||% ","
+  quote <- dialect$quoteChar %||% "\""
+  na <- missing_values %||% ""
+  comment <- dialect$commentChar %||% ""
+  trim_ws <- dialect$skipInitialSpace %||% FALSE
+
+  read_files <- function(files) {
+    readr::read_delim(
+      file = files,
+      delim = delim,
+      quote = quote,
+      escape_backslash = escape_backslash,
+      escape_double = escape_double,
+      col_names = field_names,
+      col_types = col_types,
+      # Use rlang {{}} to avoid "col_select" to be interpreted as the name of
+      # a column, see https://rlang.r-lib.org/reference/topic-data-mask.html
+      # col_select needs to be assigned/used above to avoid lazy eval error
+      col_select = {{ col_select }},
+      locale = locale,
+      na = na,
+      comment = comment,
+      trim_ws = trim_ws,
+      # Skip header row when present
+      skip = skip,
+      skip_empty_rows = TRUE
+    )
+  }
+
+  has_data_rows <- function(path) {
+    nrow(readr::read_delim(
+      file = path,
+      delim = delim,
+      quote = quote,
+      escape_backslash = escape_backslash,
+      escape_double = escape_double,
+      col_names = FALSE,
+      col_types = readr::cols(.default = readr::col_character()),
+      locale = locale,
+      na = na,
+      comment = comment,
+      trim_ws = trim_ws,
+      skip = skip,
+      skip_empty_rows = TRUE,
+      n_max = 1,
+      progress = FALSE
+    )) > 0
+  }
+
+  # Read data (one or more paths) with read_delim (returns tibble).
+  # If multiple files mix populated and empty (0-column) files, vroom fails
+  # with a 0-column width mismatch; retry with non-empty files only.
+  tryCatch(
+    read_files(paths),
+    error = function(e) {
+      is_empty_file_mismatch <- length(paths) > 1 &&
+        grepl("Files must all have", conditionMessage(e), fixed = TRUE) &&
+        grepl("(have|has) 0 column", conditionMessage(e))
+      if (!is_empty_file_mismatch) {
+        rlang::cnd_signal(e)
+      }
+      non_empty_paths <- paths[purrr::map_lgl(paths, has_data_rows)]
+      if (length(non_empty_paths) == 0) {
+        non_empty_paths <- paths[1]
+      }
+      read_files(non_empty_paths)
+    }
   )
 }
