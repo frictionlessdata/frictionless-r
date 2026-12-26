@@ -4,18 +4,21 @@
 \alias{add_properties}
 \title{Add properties}
 \usage{
-add_properties(x, ..., after = length(x))
+add_properties(x, ..., after = length(x), replace = FALSE)
 }
 \arguments{
 \item{x}{A list or vector.}
 
-\item{...}{Elements to add, as named arguments.}
+\item{...}{Elements to add, as uniquely named arguments.}
 
-\item{after}{Position after which elements should be added.
+\item{after}{Position after which new elements should be added.
 Use \code{0} to add elements at the beginning.}
+
+\item{replace}{If \code{TRUE}, replace existing properties in their original
+positions. By default, adding a property that already exists is an error.}
 }
 \value{
-\code{x} with the added elements.
+\code{x} with the added or replaced elements.
 }
 \description{
 Adds or inserts provided arguments as elements to a list.
@@ -54,6 +57,9 @@ package <- add_properties(
 package
 
 str(package)
+
+# Update a property in place
+add_properties(package, title = "New title", replace = TRUE)
 }
 \seealso{
 Other edit functions:

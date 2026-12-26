@@ -1,5 +1,7 @@
 # frictionless (development version)
 
+* `add_properties()` now prevents duplicate properties. Use `replace = TRUE` to update existing properties in place (#379).
+
 # frictionless 2.0.1
 
 * Fix CRAN note on moved FAIR principles URL.
