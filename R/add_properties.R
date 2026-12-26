@@ -20,10 +20,12 @@
 #' except those automatically set by that function.
 #'
 #' @param x A list or vector.
-#' @param ... Elements to add, as named arguments.
-#' @param after Position after which elements should be added.
+#' @param ... Elements to add, as uniquely named arguments.
+#' @param after Position after which new elements should be added.
 #'   Use `0` to add elements at the beginning.
-#' @returns `x` with the added elements.
+#' @param replace If `TRUE`, replace existing properties in their original
+#'   positions. By default, adding a property that already exists is an error.
+#' @returns `x` with the added or replaced elements.
 #' @family edit functions
 #' @export
 #' @examples
@@ -42,16 +44,51 @@
 #' package
 #'
 #' str(package)
-add_properties <- function(x, ..., after = length(x)) {
+#'
+#' # Update a property in place
+#' add_properties(package, title = "New title", replace = TRUE)
+add_properties <- function(x, ..., after = length(x), replace = FALSE) {
   # Check dots
   properties <- check_dots(...)
+
+  if (!rlang::is_bool(replace)) {
+    cli::cli_abort(
+      "{.arg replace} must be either TRUE or FALSE.",
+      class = "frictionless_error_replace_invalid"
+    )
+  }
+
+  property_names <- names(properties)
+  duplicates <- unique(property_names[duplicated(property_names)])
+  if (length(duplicates) > 0) {
+    cli::cli_abort(
+      "{.val {duplicates}} {?was/were} supplied more than once.",
+      class = "frictionless_error_property_duplicated"
+    )
+  }
+
+  existing <- intersect(property_names, names(x))
+  if (length(existing) > 0 && !replace) {
+    cli::cli_abort(
+      c(
+        "{.arg x} already contains {.val {existing}}.",
+        "i" = "Use {.arg replace = TRUE} to replace existing properties."
+      ),
+      class = "frictionless_error_property_already_exists"
+    )
+  }
 
   # Keep original attributes of x, except names (length will change with append)
   original_attributes <- attributes(x)
   original_attributes[["names"]] <- NULL
 
-  # Append properties (recreates names)
-  x <- base::append(unclass(x), properties, after = after)
+  # Replace existing properties in place, then insert only the new ones
+  x <- unclass(x)
+  if (length(existing) > 0) {
+    x[existing] <- properties[existing]
+    properties <- properties[!property_names %in% existing]
+  }
+  x <- base::append(x, properties, after = after)
 
   # Add original attributes
   for (attribute_name in names(original_attributes)) {

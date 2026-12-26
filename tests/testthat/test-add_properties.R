@@ -92,3 +92,33 @@ test_that("add_properties() can return a valid schema", {
   expect_no_error(check_schema(schema_appended))
   expect_identical(names(schema_appended)[[1]], "custom_property")
 })
+
+test_that("add_properties() prevents duplicate property names", {
+  expect_error(
+    add_properties(create_package(), resources = "foo"),
+    class = "frictionless_error_property_already_exists"
+  )
+  expect_error(
+    add_properties(list(), title = "One", title = "Two", replace = TRUE),
+    class = "frictionless_error_property_duplicated"
+  )
+  expect_error(
+    add_properties(list(), title = "One", replace = NA),
+    class = "frictionless_error_replace_invalid"
+  )
+})
+
+test_that("add_properties() replaces in place and only inserts new properties", {
+  x <- list(a = 1, b = 2, c = NULL)
+  expect_identical(
+    add_properties(x, c = 3, d = 4, a = NULL, e = 5, replace = TRUE, after = 1),
+    list(a = NULL, d = 4, e = 5, b = 2, c = 3)
+  )
+  package <- create_package()
+  expected <- package
+  expected$resources <- list(list(name = "observations"))
+  expect_identical(
+    add_properties(package, resources = expected$resources, replace = TRUE),
+    expected
+  )
+})
